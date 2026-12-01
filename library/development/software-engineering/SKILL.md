@@ -14,35 +14,51 @@ license: "MIT"
 - Aim for simple, clear, efficient, and reliable systems. Once functionality and correctness requirements are met, reduce the amount of code, documentation, build, integration, and distribution system as much as possible, along with abstraction levels, runtime overhead, and maintenance burden.
 - Design only for confirmed requirements. Do not build mechanisms in advance for imagined use cases, possible future features, or boundary cases that do not yet exist.
 - Avoid meaningless abstraction. Abstraction usually means coupling. Introduce an abstraction only when it genuinely expresses clear semantics or significantly reduces complexity.
+- Every new abstraction, dependency, configuration option, and mechanism should have a concrete purpose.
 
-## 2. Writing Code
-
-### Style and Naming
-
-- Keep naming style consistent and follow the conventions of the language and its ecosystem used by the project.
-- Names, interfaces, and control flow should be as self-explanatory as possible rather than relying on comments and documentation.
-- Avoid anything that seriously harms readability, such as overly compressed expressions, complex nested conditions, and multi-level nested function calls.
-- Prefer verbose but easy to understand and test code over clever, terse, hard-to-read code.
+## 2. Modules and Data Design
 
 ### Modules and Overall Design
 
 - Each module should have a clear, stable responsibility; avoid several modules overlapping on the same work.
 - Module dependencies should be as unidirectional, clear, and traceable as possible; avoid circular dependencies. A reasonable amount of code duplication is acceptable when it avoids unnecessary cross-module coupling and indirection.
 - A module should have a clear, distinct function; avoid intermediate modules that only forward or aggregate.
-- Modules should always depend on data structures and structural interoperation between each other, never on each other's concrete implementation.
+- Modules should depend on each other's declared contracts, never on each other's private implementation. Keep public interfaces explicit and small, and do not bypass module boundaries.
 - Inside a module, trust the input data (usually only the necessary assertions at the start of a function; avoid check branches). At interfaces and on the user side, stay wary of input data.
 
 ### Data and Operations
 
 - Think in terms of data-oriented programming: pure data containers generally should not provide any member functions; only containers that need specific semantics (sparse matrices, quaternions, and the like) should provide limited, essential member functions.
+- Define the semantics, invariants, valid states, identity, ownership, and lifetime of important data structures. Establish these contracts as early as possible and preserve them throughout the system.
+- Make invalid states unrepresentable where practical. Use nullable types, Boolean flags, and variants only when they express actual domain semantics, not to compensate for incomplete contracts or represent redundant information.
+- Each mutable state should have exactly one authoritative owner. Avoid independently maintained copies of the same state. Derived state and caches should have clear reconstruction and invalidation rules.
+- Make resource ownership, mutation, and lifetime explicit. Avoid hidden mutable state and implicit dependencies on invocation order.
 - Always avoid multiple inheritance; what multiple inheritance can accomplish can usually be accomplished with composition.
 - A function should avoid too many parameters. With more than four parameters, check whether it has too many responsibilities. Do not treat parameter count as a hard limit, though. Several independent, clearly meaningful parameters are usually better than a configuration object that lacks real semantics.
 
+## 3. Writing Code
+
+### Style and Naming
+
+- Keep naming style consistent and follow the conventions of the language and its ecosystem used by the project.
+- Names, interfaces, and control flow should be as self-explanatory as possible rather than relying on comments and documentation.
+- Use consistent terminology for the same concept throughout the project. Do not use the same terminology for concepts with different semantics.
+- Avoid anything that seriously harms readability, such as overly compressed expressions, complex nested conditions, and multi-level nested function calls.
+- Prefer verbose but easy to understand and test code over clever, terse, hard-to-read code.
+
+### Assertions and Validation
+
+- Validate and normalize external data at the appropriate boundary. Establish internal data contracts before passing data to downstream operations.
+- Inside a trusted module, trust the established data contracts (usually only the necessary assertions at the start of a function; avoid redundant check branches).
+- Use assertions for internal invariant violations, not ordinary invalid external input. Distinguish debug-only assertions from checks that must remain active in production.
+- Do not introduce defensive checks, nullable types, or fallback branches for states that the established contracts exclude.
+
 ### Logging, Exceptions, and Unexpected Behavior
 
-- Always manage default and fallback values in one place; never scatter them. Unless you are at the IO layer, do not fall back without a clear reason or business requirement; invalid data should go straight down the exception path.
-- A program should generally have logs. Logs should always be consistent and leveled; the default level is usually INFO, and DEBUG-level logs are usually only needed while debugging. Avoid overusing logs: apart from DEBUG-level entries, no log should be emitted inside a hot loop.
-- Establish one error-handling style inside the program. Avoid try-catch outside the IO layer unless there is a compelling reason for it. A try-catch deep in the system can hide real errors and lead to performance fluctuations and testing difficulties.
+- Always manage default and fallback values in one place; never scatter them. Do not fall back without a clear reason or business requirement; invalid data should follow the established error path.
+- Introduce logging according to actual project requirements. Logs should always be consistent and leveled; the default level is usually INFO, and DEBUG-level logs are usually only needed while debugging. Avoid overusing logs: apart from DEBUG-level entries, no log should be emitted inside a hot loop.
+- Establish one error-handling style inside the program. Catch exceptions only where meaningful handling, recovery, or translation occurs. A try-catch deep in the system can hide real errors and lead to performance fluctuations and testing difficulties.
+- Do not silently swallow errors, fabricate successful results, or use retries and timeouts to conceal unresolved problems.
 
 ### Comments and Documentation
 
@@ -55,16 +71,10 @@ license: "MIT"
 - A README should help users understand the project quickly, install it, and get started; it should not become a collection of every internal detail.
 - Separate user-facing usage instructions from maintainer-facing design notes.
 - Where possible, generate detailed documentation from code and comments with automated tools instead of maintaining large amounts of interface documentation by hand.
+- Keep information in one authoritative location. Avoid maintaining the same contract or convention independently in several documents.
 - Keep documentation concise, accurate, and up to date. Stale content can be deleted outright; no historical migration record is needed for every internal refactor. Avoid maintaining process documents, checklists, and auxiliary tools that serve no real purpose.
 
-### Testing and Verification
-
-- Tests should verify actual behavior, invariants, interface contracts, and critical boundary and error paths; avoid over-testing internal implementation details.
-- Prefer tests that cover real usage over large numbers of low-value boilerplate tests written for coverage.
-- When fixing a defect, add a regression test that reliably reproduces the problem wherever possible.
-- Test code should follow the same principles of simplicity and maintainability. Avoid building test frameworks whose complexity exceeds that of the application or library itself.
-
-## 3. How to Refactor
+## 4. How to Refactor
 
 ### Refactoring Principles
 
@@ -73,6 +83,8 @@ license: "MIT"
 - Prefer subtraction. Before introducing a new abstraction, check whether deleting, merging, inlining, moving, or unifying existing implementations solves the problem.
 - Refactoring should not expand the public interface, dependency scope, or user-visible configuration surface without reason.
 - While preserving the required functionality and behavior, change the internal structure boldly; do not patch locally and leave an unreasonable design in place.
+- Fix defects at the layer responsible for them. Do not compensate for defective contracts or architecture with additional branches, wrappers, checks, or state elsewhere.
+- For refactoring intended to reduce complexity, aim for maximum deletion and minimum necessary addition. Moving code between modules or layers does not itself constitute simplification.
 - Do not sacrifice performance, readability, or testability to shorten the code.
 - A refactor may rewrite or delete tests that depend on the old internal structure in the same change; do not keep an unreasonable production interface just so old tests keep passing.
 
@@ -85,9 +97,22 @@ license: "MIT"
 - Eliminate duplicate data structures, type conversions, wrapper functions, and multiple implementations of the same logic.
 - Delete intermediate layers, aggregation layers, and pure forwarding interfaces with no clear purpose.
 - Clean up special branches, duplicated defaults, and scattered compatibility logic left behind by historical evolution.
+- Do not retain compatibility aliases, shims, or parallel implementations solely for internal callers. Update the callers directly. Preserve compatibility where the project has actual commitments to external consumers.
 - Remove dead comments, outdated documentation, old implementations, and their now-invalid tests.
+- Remove obsolete dependencies, build options, scripts, and automation together with the functionality they supported.
 
-## 4. Engineering and Distribution
+## 5. Testing and Verification
+
+- Tests should verify actual behavior, invariants, interface contracts, and critical boundary and error paths.
+- Prefer tests that cover real usage over large numbers of low-value boilerplate tests written for coverage.
+- Do not test trivial forwarding, source code structure, the configured behavior of mocks, or properties already guaranteed by the language or type system. Use independent expected results or invariants rather than duplicating the implementation under test.
+- When fixing a defect, add a regression test that reliably reproduces the problem wherever possible. Extend an existing test when it already covers the relevant contract or workflow.
+- Keep tests at the appropriate layer and respect module boundaries. Do not expose private implementations or introduce production abstractions solely for testing convenience.
+- Test code should follow the same principles of simplicity and maintainability. Avoid building test frameworks whose complexity exceeds that of the application or library itself.
+- Keep benchmarks and exploratory experiments separate from routine regression tests.
+- Do not weaken contracts, assertions, or tests merely to obtain a passing result. Report actual verification results and known limitations accurately.
+
+## 6. Engineering and Distribution
 
 ### Build and Dependencies
 
