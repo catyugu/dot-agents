@@ -1,88 +1,110 @@
 ---
 name: project-bootstrap
-description: Bootstrap project from a just-runnable program to a project with sound foundations.
+description: Bootstrap project from a just-runnable program to a project with sound foundations. Use this skill when you are starting any project, or turning a prototype into a real maintainable project.
 version: "1.0.0"
 author: "catyugu"
 license: "MIT"
 ---
 
-# Project bootstrap
+# Project Bootstrap
 
-Bootstrap a project that may evolve and scale. Start from a prototype, then fix down the core and foundation, make it consistent in style, easy to maintain and reproduce.
-
-## When to use the skill
-
-- When you are starting any project.
-- When you are turning a prototype into a real project.
+Start from a working prototype, establish the essential foundations, and make the project consistent, maintainable, and reproducible.
 
 ## Principles
 
+- Keep the project as simple as its current requirements allow. Establish foundations early without implementing speculative features or infrastructure.
+- Prefer native language and ecosystem mechanisms. Introduce custom infrastructure only when existing mechanisms are insufficient.
 - ASK USER IF YOU'RE HESITATING. Don't make major decisions by yourself.
 
-## 1. Build casually for that runs
+## 1. Get Something Running
 
-Start once there is a runnable program — one or few files, commands, with analyzable or visible output. Layout decided before a program runs is guesswork, and the first real program falsifies most of it. If nothing runs yet, write the smallest thing that does.
+- Start with a small runnable program: one or a few files, a representative input, and observable or verifiable output.
+- If nothing runs yet, implement the smallest meaningful operation or workflow first.
+- Use the working prototype to understand actual requirements before committing to a directory structure, abstraction, or architectural design.
+- Experiment when necessary, but remove discarded implementations and temporary infrastructure once their purpose has been served.
 
-## 2. Pin the environment/toolchain manager
+## 2. Establish the Environment and Toolchain
 
-One per language, declared in the repo, with a committed lockfile. The test: a fresh clone plus one command produces the same interpreter and dependency set.
+- Choose one authoritative toolchain and dependency-management approach per language or ecosystem.
+- Distinguish system prerequisites from project dependencies. Do not rely on undeclared global packages or machine-specific environment modifications.
+- Keep generated files, downloaded dependencies, build artifacts, credentials, and machine-local state out of version control unless explicitly required.
 
-| Language | Example manager | Declared in                                                    |
-| -------- | --------------- | -------------------------------------------------------------- |
-| Python   | uv              | `pyproject.toml`, `.python-version`, `uv.lock`                 |
-| Node     | pnpm            | `package.json` (`engines.node`), lock file for package manager |
-| Rust     | cargo           | `rust-toolchain.toml`, `Cargo.lock`                            |
-| C, C++   | cmake           | `CMakeLists.txt`                                               |
-| Go       | go toolchain    | `go.mod` (`go` directive)                                      |
-| JVM      | gradle wrapper  | `gradlew`, `.gradle/` file                                     |
+Common examples:
 
-**NEVER a global install to make the project work**: no `pip install`, `npm i -g`, unversioned `npx` / `uvx`. Whatever the build needs gets declared and run through the project environment.
+| Language | Toolchain or manager | Project declarations                              |
+| -------- | -------------------- | ------------------------------------------------- |
+| Python   | uv                   | `pyproject.toml`, `.python-version`, `uv.lock`    |
+| Node.js  | pnpm                 | `package.json`, `pnpm-lock.yaml`                  |
+| Rust     | Cargo                | `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml` |
+| C, C++   | CMake                | `CMakeLists.txt`, dependency version declarations |
+| .NET     | .NET SDK             | Project files, `global.json`                      |
+| Go       | Go toolchain         | `go.mod`, `go.sum`                                |
+| JVM      | Gradle               | Build files, Gradle wrapper                       |
 
-## 2. Freeze the working loop
+## 3. Establish the Working Loop
 
-in `README.md` and `AGENTS.md`, fix down how to do the following:
+Define the applicable development stages:
 
-| Stage   | Meaning                                                      |
-| ------- | ------------------------------------------------------------ |
-| `setup` | configure, install dependencies into the project environment |
-| `build` | produce the artifact, or no-op for interpreted projects      |
-| `test`  | every check a change must pass                               |
-| `run`   | the program or examples that we produce shall actually work  |
-| `lint`  | formatter check plus static analysis                         |
+| Stage               | Purpose                                         |
+| ------------------- | ----------------------------------------------- |
+| Setup               | Prepare the environment and dependencies.       |
+| Build               | Produce the project artifacts.                  |
+| Test                | Execute correctness and regression checks.      |
+| Benchmark(optional) | Measure or compare performance if this counts.  |
+| Run                 | Execute the program, example, or consumer.      |
+| Check               | Check formatting and static correctness.        |
+| Package(optional)   | Prepare distributable artifacts, if applicable. |
 
-## 3. Foundational components
+- Prefer native commands. Add scripts or wrappers only when they meaningfully simplify repeated work.
+- Add benchmark only when it is actually needed.
+- Document the commands once and make them discoverable from `README.md` and `AGENTS.md`.
+- Use the same underlying commands for local development and automated verification.
+- Verify that the documented working loop actually works.
 
-Decide these in order and record the decision somewhere durable (`docs/design.md` or `docs/design/*.md` for larger projects).
+## 4. Establish the Foundations
 
-### Types
+Decide the following as applicable to the project. Record consequential decisions and project-wide conventions in a concise, durable location, such as `AGENTS.md` or `docs/design.md`.
 
-- Usually for languages like C/C++/rust where you may have to decide what data types to use in different cases.
-- What types to use for table index or handler? What types to use for flags? What types to use for Real number?
-- Use aliased and consistent data types makes the type system more flexible and maintainable, also it reduces unnecessary type conversions.
+### Types and Data Structures
+
+- Determine the fundamental types and data structures according to actual domain semantics and operations.
+- Establish consistent conventions for numerical types, identifiers, indices, units, and representations where relevant.
+- Define the invariants, valid states, identity, ownership, mutation, and lifetime of important data structures.
+- Prefer direct representations with strong contracts. Avoid unnecessary nullability, flags, variants, conversions, and duplicated information.
+- Introduce dedicated types, aliases, and generic parameters only when they provide meaningful semantics or consistency.
+
+### Project Structure
+
+- Organize code according to actual responsibilities and dependencies. Keep the initial structure small.
+- Establish clear ownership and boundaries for components that have distinct responsibilities.
+- Keep public contracts explicit and private implementation details private.
+- Decide import conventions and dependency directions where module boundaries exist.
+- Establish useful boundaries early, but do not introduce abstraction layers or extension mechanisms without actual requirements.
 
 ### Assertions
 
-- Separate programmer error from user input: internal invariants fail loudly, external data returns an error. Never assert on input that comes from outside the program.
-- One assertion per real invariant — sizes agree, ordering holds, a resource is owned exactly once — not one per statement.
-- C and C++: `assert` vanishes in release builds. If the invariant must hold in production, use a check that aborts with a message and stays enabled. However you may still use macros to bring up the standard assertion functionalities into better semantics.
-- A failing assertion means the code is wrong, not the data. It is not a validation layer.
+- Separate programming errors from invalid external input.
+- Use assertions to express internal invariants, not to validate ordinary user input.
+- Validate data at the appropriate boundary and rely on established invariants internally.
+- Distinguish debug-only assertions from checks that must remain active in production.
+
+### Error Handling
+
+- Establish a consistent error-handling model appropriate to the language and project.
+- Define how expected failures are reported and where unexpected failures propagate.
+- Catch errors only where meaningful handling, recovery, or translation occurs.
+- Do not silently swallow errors or introduce unjustified fallback behavior. Define defaults in one authoritative place.
+- For executable programs, establish meaningful exit status and diagnostic conventions.
 
 ### Logging
 
-- One configuration point at process start. Levels. Diagnostics to `stderr`, data to `stdout`.
-- Library code never configures logging and never `print`s: it emits records, the entry point decides the sink.
-- Log boundary events with their context (path, id, duration, outcome), not a running commentary of internal lines.
-- One format per stream: structured JSON lines when a machine consumes it, plain text when a person does.
+- Determine whether the project actually requires logging.
+- When logging is needed, configure it at the application boundary and establish consistent levels, formats, and output destinations.
+- Keep diagnostics separate from machine-readable results.
+- Log meaningful events and failure context. Avoid routine internal logging and unnecessary logging infrastructure.
+- Library code should not impose logging configuration on its consumers.
 
-### Error handling
-
-- Write the contract down: what raises or returns, what aborts, what each exit code means.
-- Expected failures (missing file, bad input, network down) are return values or typed errors caught at the boundary and turned into a message and exit code. Unexpected failures propagate with their stack.
-- No swallowing. A caught error is handled, retried deliberately, or converted — and the handler names the failure it expects. Bare `except:` and silent `catch` are bugs.
-- One message per error, at the point where it becomes actionable; do not wrap the same error at every layer.
-- Exit codes: `0` success, distinct non-zero values per failure class, documented.
-
-### Public surface (only for a library or reusable module)
+### Public Surface
 
 - Say explicitly what is public: `__all__`, `pub` versus private modules, a header listing exported names, `pub(crate)` where it applies.
 - For C/C++: consider using some conventional macros to export things so that it can be built on different platforms and toolchains.
@@ -90,48 +112,39 @@ Decide these in order and record the decision somewhere durable (`docs/design.md
 - No compat aliases or re-export shims. Rename outright and fix the callers.
 - Scattered exports are not an API. One entry module that re-exports the intended surface, or none.
 
-### How to test
+### Testing
 
-- Decide the utilities and styles we use for testing.
-- Decide the test granularity. Usually we only need a few end-to-end tests for one module. Never try to unit-test every single function/branch/boundary-case.
-- Coverage is usually not required, and shall not be some standard or requirement of the project.
+- Choose appropriate testing tools and establish the organization and granularity of tests.
+- Test meaningful behavior, invariants, public contracts, and representative integration workflows. Never test behaviors that have been guaranteed by the source code or the type constraints literally.
+- Prefer a small, coherent test suite over fragmented tests of individual functions and implementation details.
+- Do not introduce coverage targets without a concrete verification requirement.
+- Keep benchmarks and exploratory experiments separate from routine regression tests.
 
-### Determine the types and data-structures
+## 5. Integration and Distribution
 
-Types and data structures decide the project's shape, and this step is strongly related to code quality. For every major decision that may affect the architecture, put it in front of the user.
+Introduce integration and distribution infrastructure according to actual project requirements.
 
-You may decide:
+- For projects intended for ongoing collaboration, establish a minimal CI workflow.
+- Determine the supported platforms, toolchains, and relevant feature combinations. Keep the verification matrix proportional to these commitments.
+- Use native installation, packaging, and distribution mechanisms wherever possible.
+- Maintain one authoritative source of version information and dependency declarations.
+- For distributed libraries, verify that an independent consumer can install, build against, and execute the installed artifact.
+- Introduce automated deployment and release workflows only when there is an actual delivery requirement.
 
-- what it is;
-- what are the minimal necessary constraints for the type;
-- should I make it generic or fixed
-- what are the potential fields for the data structure;
-- invariants (what should always be true, what is never allowed);
-- identity and lifetime (is it only a data view, what makes two instances equal, who owns it, what may mutate, who can modify it, who may read it);
+## 6. Record Project Conventions
 
-Don't write:
+- Keep `README.md` focused on the project's purpose, prerequisites, installation, and usage.
+- Use `AGENTS.md` to establish actionable project-specific development and engineering conventions.
+- Document important design decisions and contracts where they cannot be adequately expressed by the implementation itself.
+- Enforce important conventions through types, visibility, build configuration, dependency declarations, formatters, and existing analysis tools wherever practical.
+- Keep documentation and enforcement mechanisms proportional to the project. Avoid duplicate information, elaborate document hierarchies, and unnecessary custom checks.
 
-- a closed variant or enum when the alternatives are already known;
-- a new function or table row when behaviour differs by configuration.
+## Done Looks Like
 
-### Integration and distribution(optional)
-
-- For projects with remote and potential colaboration, you MUST add CI.
-- Consider what platforms and consumers we are targeting.
-- CI shall be minimum and maintainable.
-- Specifically for C/C++ library projects: make sure that your library target can be properly installed and packed and consumed.
-- Decide if it will be installed or deployed as a service, if YES, you shall add CD.
-
-If you really need CD:
-
-- Pin down: What should be distributed? Some automated update (e.g. for a worker on Cloudflare, or a package on npmjs), source code only, or some precompiled executable or lib or wheel? What platforms are targeted?
-- Distribution reuses the same lockfile; do not grow a second dependency story for packaging.
-
-## Done looks like
-
-- one place configures logging and no library prints;
-- the public surface is explicit and small, internals are private by default;
-- core data structures are plain data types with visible invariants;
-- nothing exists without a current caller or explicit user demand: no plugin system, no config layer, no compat shim.
-
-Features go on top from here. The foundations stay frozen until one of them fails in practice — then reopen that single decision, not the whole stack.
+- A meaningful program or workflow runs successfully.
+- The environment and development workflow are reproducible.
+- Fundamental types, data contracts, responsibilities, and ownership are clear.
+- Project-wide conventions are established and consistently applied.
+- Meaningful tests protect the important behavior.
+- Installation and distribution work where applicable.
+- No unnecessary prototype code, dependencies, abstractions, or infrastructure remain.
