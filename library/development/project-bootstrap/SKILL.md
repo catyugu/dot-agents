@@ -27,14 +27,14 @@ Start once there is a runnable program — one or few files, commands, with anal
 
 One per language, declared in the repo, with a committed lockfile. The test: a fresh clone plus one command produces the same interpreter and dependency set.
 
-| Language | Example manager | Declared in |
-| --- | --- | --- |
-| Python | uv | `pyproject.toml`, `.python-version`, `uv.lock` |
-| Node | pnpm | `package.json` (`engines.node`), lock file for package manager |
-| Rust | cargo | `rust-toolchain.toml`, `Cargo.lock` |
-| C, C++ | cmake | `CMakeLists.txt` |
-| Go | go toolchain | `go.mod` (`go` directive) |
-| JVM | gradle wrapper | `gradlew`, `.gradle/` file |
+| Language | Example manager | Declared in                                                    |
+| -------- | --------------- | -------------------------------------------------------------- |
+| Python   | uv              | `pyproject.toml`, `.python-version`, `uv.lock`                 |
+| Node     | pnpm            | `package.json` (`engines.node`), lock file for package manager |
+| Rust     | cargo           | `rust-toolchain.toml`, `Cargo.lock`                            |
+| C, C++   | cmake           | `CMakeLists.txt`                                               |
+| Go       | go toolchain    | `go.mod` (`go` directive)                                      |
+| JVM      | gradle wrapper  | `gradlew`, `.gradle/` file                                     |
 
 **NEVER a global install to make the project work**: no `pip install`, `npm i -g`, unversioned `npx` / `uvx`. Whatever the build needs gets declared and run through the project environment.
 
@@ -42,13 +42,13 @@ One per language, declared in the repo, with a committed lockfile. The test: a f
 
 in `README.md` and `AGENTS.md`, fix down how to do the following:
 
-| Stage | Meaning |
-| --- | --- |
+| Stage   | Meaning                                                      |
+| ------- | ------------------------------------------------------------ |
 | `setup` | configure, install dependencies into the project environment |
-| `build` | produce the artifact, or no-op for interpreted projects |
-| `test` | every check a change must pass |
-| `run` | the program or examples that we produce shall actually work |
-| `lint` | formatter check plus static analysis |
+| `build` | produce the artifact, or no-op for interpreted projects      |
+| `test`  | every check a change must pass                               |
+| `run`   | the program or examples that we produce shall actually work  |
+| `lint`  | formatter check plus static analysis                         |
 
 ## 3. Foundational components
 
@@ -85,7 +85,7 @@ Decide these in order and record the decision somewhere durable (`docs/design.md
 ### Public surface (only for a library or reusable module)
 
 - Say explicitly what is public: `__all__`, `pub` versus private modules, a header listing exported names, `pub(crate)` where it applies.
-- For C/C++: consider using some conventional macros to export things so that it can be built on different platforms and toolchains. 
+- For C/C++: consider using some conventional macros to export things so that it can be built on different platforms and toolchains.
 - Everything else is private by default. Every exported name is a promise that owes a docstring and a test.
 - No compat aliases or re-export shims. Rename outright and fix the callers.
 - Scattered exports are not an API. One entry module that re-exports the intended surface, or none.
@@ -96,26 +96,23 @@ Decide these in order and record the decision somewhere durable (`docs/design.md
 - Decide the test granularity. Usually we only need a few end-to-end tests for one module. Never try to unit-test every single function/branch/boundary-case.
 - Coverage is usually not required, and shall not be some standard or requirement of the project.
 
-
 ### Determine the types and data-structures
 
 Types and data structures decide the project's shape, and this step is strongly related to code quality. For every major decision that may affect the architecture, put it in front of the user.
 
-You may decide: 
+You may decide:
 
-- what it is; 
+- what it is;
 - what are the minimal necessary constraints for the type;
-- should I make it generic or fixed 
+- should I make it generic or fixed
 - what are the potential fields for the data structure;
-- invariants (what should always be true, what is never allowed); 
+- invariants (what should always be true, what is never allowed);
 - identity and lifetime (is it only a data view, what makes two instances equal, who owns it, what may mutate, who can modify it, who may read it);
 
 Don't write:
 
 - a closed variant or enum when the alternatives are already known;
 - a new function or table row when behaviour differs by configuration.
-
-Refuse for now: base classes with only one subclass, factories, plugin hooks.
 
 ### Integration and distribution(optional)
 
@@ -127,7 +124,7 @@ Refuse for now: base classes with only one subclass, factories, plugin hooks.
 
 If you really need CD:
 
-- Pin down: What should be distributed? Some automated update (e.g. for a worker on Cloudflare, or a package on npmjs), source code only, or some precompiled executable or lib or wheel? What platforms are targeted? 
+- Pin down: What should be distributed? Some automated update (e.g. for a worker on Cloudflare, or a package on npmjs), source code only, or some precompiled executable or lib or wheel? What platforms are targeted?
 - Distribution reuses the same lockfile; do not grow a second dependency story for packaging.
 
 ## Done looks like

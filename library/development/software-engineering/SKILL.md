@@ -36,7 +36,7 @@ license: "MIT"
 
 - Think in terms of data-oriented programming: pure data containers generally should not provide any member functions; only containers that need specific semantics (sparse matrices, quaternions, and the like) should provide limited, essential member functions.
 - Always avoid multiple inheritance; what multiple inheritance can accomplish can usually be accomplished with composition.
-- A function should avoid too many parameters. With more than four parameters, check whether it has too many responsibilities, whether related parameters can be grouped, and whether dependencies can be bound in advance. Do not treat parameter count as a hard limit, though. Several independent, clearly meaningful parameters are usually better than a configuration object that lacks real semantics.
+- A function should avoid too many parameters. With more than four parameters, check whether it has too many responsibilities. Do not treat parameter count as a hard limit, though. Several independent, clearly meaningful parameters are usually better than a configuration object that lacks real semantics.
 
 ### Logging, Exceptions, and Unexpected Behavior
 
@@ -47,10 +47,10 @@ license: "MIT"
 ### Comments and Documentation
 
 - Do not overuse comments. Naming, interface design, and code style should be as self-explanatory as possible without them. Always, and only, comment where it is necessary:
-    - There are implicit data contracts, preconditions, or side effects.
-    - The function and parameter names do not convey the meaning on their own. (For example, which unit do quantities carry?)
-    - The data layout has a specific contract. (For example, what each dimension of a multidimensional array means, what each offset level of a flattened one-dimensional array means, or what each bit in a network or hardware control protocol means.)
-    - The business logic is not obvious from the code itself (for example, an uncommon formula or a bit-twiddling trick is used).
+  - There are implicit data contracts, preconditions, or side effects.
+  - The function and parameter names do not convey the meaning on their own. (For example, which unit do quantities carry?)
+  - The data layout has a specific contract. (For example, what each dimension of a multidimensional array means, what each offset level of a flattened one-dimensional array means, or what each bit in a network or hardware control protocol means.)
+  - The business logic is not obvious from the code itself (for example, an uncommon formula or a bit-twiddling trick is used).
 - Avoid long comments that explain implementation details. Such comments go stale as soon as the implementation changes.
 - A README should help users understand the project quickly, install it, and get started; it should not become a collection of every internal detail.
 - Separate user-facing usage instructions from maintainer-facing design notes.
