@@ -1,188 +1,151 @@
-import com.comsol.model.GeomInfo;
 import com.comsol.model.Model;
+import com.comsol.model.SelectionFeature;
 import com.comsol.model.util.ModelUtil;
+import java.util.Arrays;
 
 /**
- * EcTCylinderStationary.java — 实验 ET2: 3D 同轴双材料电热耦合稳态（含热源, 全对流）
+ * Steady electro-thermal coupling in a two-material coaxial cylinder.
  *
- * <p>物理: 电流 (ConductiveMedia, ec) + 传热 (HeatTransfer, ht) + ElectromagneticHeating 耦合（焦耳热体积热源） 几何:
- * 3D 同轴圆柱（内芯 r1=0.15 + 外壳 r1<r<r2=0.3, L=2, 中心原点） → 两个独立域: 内芯域(导电) + 外壳域(绝缘) 电: 顶面 Terminal
- * V0=0.6V, 底面 Ground; 电流只流经内芯(外壳不导电) → 内芯轴向电场 E=V0/L=0.3 V/m 均匀, J=σ1·E 均匀, 焦耳热 Q1=σ1·(V0/L)²
- * 均匀 热: 侧面(r=r2) 与 顶/底面(z=±L/2) 全部对流换热 h=200 → T∞=293K（无绝热） 材料: 内芯 σ1=1e6 S/m, k1=15 W/mK; 外壳
- * σ2=1e-8(绝缘), k2=30 W/mK 密度/比热仅传热需; 研究: Stationary
+ * <p>A conductive core (r1) carries the current, an insulating shell (r1..r2) conducts heat only.
+ * The top face is a voltage terminal at V0, the bottom face is grounded, and every exterior face
+ * is convective at Tinf. Joule heating Q1 = sigma1 * (V0 / L)^2 is uniform in the core, so the
+ * mid-plane has a closed-form radial solution: a parabola in the core and a logarithm in the shell.
  *
- * <p>解析解（中平面 z=0 的 1D 径向解, ∂T/∂z=0 要求端面散热对中平面可忽略 —— 这是一个**可测量的前提**,
- * 不是自动成立）: 电流: V(z)=V0·(z+L/2)/L, E=V0/L, J=σ1·E,
- * Q1=σ1·(V0/L)²=9e4 W/m³ (内芯均匀热源) 稳态热径向 (含源内芯抛物线 + 无源外壳对数): T_c(r) = T∞ + Q1·r1²/(2·r2·h) +
- * Q1·r1²/(2·k2)·ln(r2/r1) + Q1·(r1²-r²)/(4·k1) T_o(r) = T∞ + Q1·r1²/(2·r2·h) +
- * Q1·r1²/(2·k2)·ln(r2/r) 界面 r1: 温度连续 + 热流连续; 外壁 r2: 对流平衡 验证在
- * scripts/verifications/analytic/ec_t_cylinder_stationary.py。
+ * <p>The mid-plane solution assumes the end faces do not perturb it. That premise is measurable:
+ * at L = 1 m (L/D = 3.3) the core mid-plane came out 2.9-3.1 K low on a 3 K criterion; at L = 2 m
+ * (V0 doubled so E and Q1 stay fixed) the same deviation is 0.24-0.27 K.
  *
- * <p>L=2 的来由（实测, 2026-09-19）: L=1 (r2=0.3) 时端面轴向散热把中平面也拉低 —— 内芯中平面比 1D 径向解低
- * 2.9~3.1 K (r→0 处最大), 恰好卡在 3 K 判据上; 加长到 L=2 (V0 同步加倍, E 与 Q1 不变) 后同一位置偏差降到
- * 0.24~0.27 K, 判据才有真实余量。端面影响随 L 增大而衰减, 但不会消失。
- *
- * <p>本机证据: - 电热耦合: multiphysics().create(..,"ElectromagneticHeating"), EMHeat_physics/Heat_physics
- * - 对流 BC: HeatFluxBoundary + ConvectiveHeatFlux + Text (环境温度) + h - 多材料:
- * material("matN").selection().set(domains) 分配域 - 域编号: GeomInfo.getVertexDomain()/getVertexCoord()
- * 由顶点坐标推断内芯/外壳 - 材料 def: electricconductivity/relpermittivity/thermalconductivity
- *
- * <p>模块需求: ACDC + Heat Transfer 模块 运行: python scripts/run.py all EcTCylinderStationary <run-dir>
- * 参数: args[0]=mph 保存路径, args[1]=CSV 导出路径
+ * <p>Materials are bound to geometry-origin selections published by the two geometry features, and
+ * the end faces and the outer wall are native box/cylinder selections; no entity number is
+ * classified in Java.
  */
 public class EcTCylinderStationary {
     public static void main(String[] args) throws Exception {
         Model model = ModelUtil.create("Model");
-
-        // 参数（带单位）
-        // L 与 V0 成比例 (V0/L = 0.3 V/m) 以保持内芯电场与焦耳热不变: 加长圆柱只是让
-        // 端面对中平面的影响降到可忽略, 使"中平面为 1D 径向问题"这一解析解前提真正成立。
-        double L = 2.0; // 圆柱高度 [m]
-        double v0 = 0.6; // 施加电压 [V] (E = V0/L = 0.3 V/m)
-        model.param().set("r1", "0.15[m]", "内芯半径");
-        model.param().set("r2", "0.3[m]", "外壳外半径");
-        model.param().set("L", L + "[m]", "圆柱高度");
-        model.param().set("V0", v0 + "[V]", "施加电压");
-        model.param().set("sigma1", "1e6[S/m]", "内芯电导率");
-        model.param().set("sigma2", "1e-8[S/m]", "外壳电导率(绝缘)");
-        model.param().set("k1", "15[W/(m*K)]", "内芯热导率");
-        model.param().set("k2", "30[W/(m*K)]", "外壳热导率");
-        model.param().set("Tinf", "293[K]", "环境温度");
-        model.param().set("h_conv", "200[W/(m^2*K)]", "对流换热系数");
-        model.param().set("rho1", "8500[kg/m^3]", "内芯密度(镍铬)");
-        model.param().set("Cp1", "450[J/(kg*K)]", "内芯比热");
-        model.param().set("rho2", "3900[kg/m^3]", "外壳密度(氧化铝)");
-        model.param().set("Cp2", "880[J/(kg*K)]", "外壳比热");
-        model.param().set("Q1", "sigma1*(V0/L)^2", "内芯体积焦耳热");
-
         String comp = "comp1";
-        model.component().create(comp, true);
 
-        // 几何: 同轴圆柱（内芯 + 外壳, 两个独立域）
-        // 注意: cyl_in 作为 Difference 的 input2 会被消耗掉, 因此外壳用
-        //       cyl_out 减 cyl_in 生成环形, 内芯另建 cyl_core 保留为独立对象。
-        //       r1 面接触的两个对象在 Form Union 后保留 2 个域。
+        model.param().set("r1", "0.15[m]", "core radius");
+        model.param().set("r2", "0.3[m]", "shell outer radius");
+        model.param().set("L", "2[m]", "cylinder height");
+        model.param().set("V0", "0.6[V]", "applied voltage");
+        model.param().set("sigma1", "1e6[S/m]", "core conductivity");
+        model.param().set("sigma2", "1e-8[S/m]", "shell conductivity");
+        model.param().set("k1", "15[W/(m*K)]", "core conductivity");
+        model.param().set("k2", "30[W/(m*K)]", "shell conductivity");
+        model.param().set("Tinf", "293[K]", "ambient temperature");
+        model.param().set("h_conv", "200[W/(m^2*K)]", "heat transfer coefficient");
+        model.param().set("rho1", "8500[kg/m^3]", "core density");
+        model.param().set("Cp1", "450[J/(kg*K)]", "core heat capacity");
+        model.param().set("rho2", "3900[kg/m^3]", "shell density");
+        model.param().set("Cp2", "880[J/(kg*K)]", "shell heat capacity");
+        model.param().set("Q1", "sigma1*(V0/L)^2", "core Joule heating");
+
+        model.component().create(comp, true);
         model.component(comp).geom().create("geom1", 3);
         model.component(comp).geom("geom1").create("cyl_out", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_out").set("r", "r2");
         model.component(comp).geom("geom1").feature("cyl_out").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_out").set("pos", new double[] {0, 0, -L / 2});
+        model.component(comp).geom("geom1").feature("cyl_out")
+                .set("pos", new String[] {"0", "0", "-L/2"});
         model.component(comp).geom("geom1").create("cyl_rm", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_rm").set("r", "r1");
         model.component(comp).geom("geom1").feature("cyl_rm").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_rm").set("pos", new double[] {0, 0, -L / 2});
-        // 外壳 = cyl_out - cyl_rm (环形)
+        model.component(comp).geom("geom1").feature("cyl_rm")
+                .set("pos", new String[] {"0", "0", "-L/2"});
         model.component(comp).geom("geom1").create("diff1", "Difference");
-        model.component(comp).geom("geom1").feature("diff1").selection("input").set(new String[] {"cyl_out"});
-        model.component(comp).geom("geom1").feature("diff1").selection("input2").set(new String[] {"cyl_rm"});
-        // 内芯 = 独立圆柱 cyl_core (r1)
+        model.component(comp).geom("geom1").feature("diff1").selection("input")
+                .set(new String[] {"cyl_out"});
+        model.component(comp).geom("geom1").feature("diff1").selection("input2")
+                .set(new String[] {"cyl_rm"});
         model.component(comp).geom("geom1").create("cyl_core", "Cylinder");
         model.component(comp).geom("geom1").feature("cyl_core").set("r", "r1");
         model.component(comp).geom("geom1").feature("cyl_core").set("h", "L");
-        model.component(comp).geom("geom1").feature("cyl_core").set("pos", new double[] {0, 0, -L / 2});
+        model.component(comp).geom("geom1").feature("cyl_core")
+                .set("pos", new String[] {"0", "0", "-L/2"});
+
+        // Publish each feature's own domain, so the materials follow the geometry intent.
+        model.component(comp).geom("geom1").feature("diff1").set("selresult", "on");
+        model.component(comp).geom("geom1").feature("cyl_core").set("selresult", "on");
         model.component(comp).geom("geom1").run();
 
-        // 域识别（确定性, 不依赖试错）:
-        //   getUpDown()[1] = 每个面的所属域; 配合 faceX 多点采样求各域最大半径,
-        //   最大半径最小的域是内芯(≤r1), 最大的域是外壳(≤r2)。
-        GeomInfo gi = model.component(comp).geom("geom1");
-        int[] coreShell = detectCoreShellDomains(gi);
-        int coreDom = coreShell[0];
-        int shellDom = coreShell[1];
-        System.out.println("CORE_DOM=" + coreDom + " SHELL_DOM=" + shellDom);
+        SelectionFeature top = faceAtZ(model, comp, "top", "L/2");
+        SelectionFeature bottom = faceAtZ(model, comp, "bottom", "-L/2");
+        // A cylindrical shell selection also captures caps whose rim lies on the wall radius, so the
+        // end faces have to be subtracted to leave the wall alone.
+        wallAtR(model, comp, "wall_raw", "r2");
+        SelectionFeature caps = model.component(comp).selection().create("caps", "Union");
+        caps.set("entitydim", "2");
+        caps.set("input", new String[] {"top", "bottom"});
+        SelectionFeature wall = model.component(comp).selection().create("wall", "Difference");
+        wall.set("entitydim", "2");
+        wall.set("add", new String[] {"wall_raw"});
+        wall.set("subtract", new String[] {"caps"});
+        System.out.println("TOP " + Arrays.toString(top.entities()));
+        System.out.println("BOTTOM " + Arrays.toString(bottom.entities()));
+        System.out.println("WALL " + Arrays.toString(wall.entities()));
 
-        // 材料: 内芯(导电+高热导) 与 外壳(绝缘)
-        // 材料 selection 必须保持 GEOMDIM 类型 (直接 set(int[]), 不要 .geom()
-        // 整几何)。
         model.component(comp).material().create("mat_core", "Common");
-        model.component(comp).material("mat_core").selection().set(new int[] {coreDom});
-        model.component(comp)
-                .material("mat_core")
-                .propertyGroup("def")
+        model.component(comp).material("mat_core").selection().named("geom1_cyl_core_dom");
+        model.component(comp).material("mat_core").propertyGroup("def")
                 .set("electricconductivity", new String[][] {{"sigma1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp)
-                .material("mat_core")
-                .propertyGroup("def")
+        model.component(comp).material("mat_core").propertyGroup("def")
+                .set("relpermittivity", new String[][] {{"1"}});
+        model.component(comp).material("mat_core").propertyGroup("def")
                 .set("thermalconductivity", new String[][] {{"k1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("density", new String[][] {{"rho1"}});
-        model.component(comp).material("mat_core").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp1"}});
+        model.component(comp).material("mat_core").propertyGroup("def")
+                .set("density", new String[][] {{"rho1"}});
+        model.component(comp).material("mat_core").propertyGroup("def")
+                .set("heatcapacity", new String[][] {{"Cp1"}});
 
         model.component(comp).material().create("mat_shell", "Common");
-        model.component(comp).material("mat_shell").selection().set(new int[] {shellDom});
-        model.component(comp)
-                .material("mat_shell")
-                .propertyGroup("def")
+        model.component(comp).material("mat_shell").selection().named("geom1_diff1_dom");
+        model.component(comp).material("mat_shell").propertyGroup("def")
                 .set("electricconductivity", new String[][] {{"sigma2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("relpermittivity", new String[][] {{"1"}});
-        model.component(comp)
-                .material("mat_shell")
-                .propertyGroup("def")
+        model.component(comp).material("mat_shell").propertyGroup("def")
+                .set("relpermittivity", new String[][] {{"1"}});
+        model.component(comp).material("mat_shell").propertyGroup("def")
                 .set("thermalconductivity", new String[][] {{"k2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("density", new String[][] {{"rho2"}});
-        model.component(comp).material("mat_shell").propertyGroup("def").set("heatcapacity", new String[][] {{"Cp2"}});
+        model.component(comp).material("mat_shell").propertyGroup("def")
+                .set("density", new String[][] {{"rho2"}});
+        model.component(comp).material("mat_shell").propertyGroup("def")
+                .set("heatcapacity", new String[][] {{"Cp2"}});
+        System.out.println("CORE_DOMAINS "
+                + Arrays.toString(model.component(comp).material("mat_core").selection().entities()));
+        System.out.println("SHELL_DOMAINS "
+                + Arrays.toString(model.component(comp).material("mat_shell").selection().entities()));
 
-        // 电流: ConductiveMedia（默认所有域; 外壳 σ≈0 → 电流只流经内芯）
         model.component(comp).physics().create("ec", "ConductiveMedia", "geom1");
-
-        // 传热: HeatTransfer
         model.component(comp).physics().create("ht", "HeatTransfer", "geom1");
 
-        // 按坐标选面
-        int[] top = facesAtZ(gi, L / 2);
-        int[] bottom = facesAtZ(gi, -L / 2);
-        int[] side = facesAtRadius(gi, 0.3);
-        requireFaces("top(z=L/2)", top);
-        requireFaces("bottom(z=-L/2)", bottom);
-        requireFaces("side(r=0.3)", side);
-        System.out.println("TOP=" + java.util.Arrays.toString(top));
-        System.out.println("BOTTOM=" + java.util.Arrays.toString(bottom));
-        System.out.println("SIDE=" + java.util.Arrays.toString(side));
-
-        // 电边界: 顶面 Terminal V=V0, 底面 Ground
         model.component(comp).physics("ec").create("term1", "Terminal", 2);
-        model.component(comp).physics("ec").feature("term1").selection().set(top);
+        model.component(comp).physics("ec").feature("term1").selection().named("top");
         model.component(comp).physics("ec").feature("term1").set("TerminalType", "Voltage");
         model.component(comp).physics("ec").feature("term1").set("V0", "V0");
         model.component(comp).physics("ec").create("gnd1", "Ground", 2);
-        model.component(comp).physics("ec").feature("gnd1").selection().set(bottom);
+        model.component(comp).physics("ec").feature("gnd1").selection().named("bottom");
 
-        // 热边界: 侧面 + 顶面 + 底面 全部对流换热（无绝热）
-        model.component(comp).physics("ht").create("hf_side", "HeatFluxBoundary", 2);
-        model.component(comp).physics("ht").feature("hf_side").selection().set(side);
-        model.component(comp).physics("ht").feature("hf_side").set("HeatFluxType", "ConvectiveHeatFlux");
-        model.component(comp).physics("ht").feature("hf_side").set("Text", "Tinf");
-        model.component(comp).physics("ht").feature("hf_side").set("h", "h_conv");
+        for (String[] pair : new String[][] {
+            {"hf_wall", "wall"}, {"hf_top", "top"}, {"hf_bottom", "bottom"}}) {
+            model.component(comp).physics("ht").create(pair[0], "HeatFluxBoundary", 2);
+            model.component(comp).physics("ht").feature(pair[0]).selection().named(pair[1]);
+            model.component(comp).physics("ht").feature(pair[0])
+                    .set("HeatFluxType", "ConvectiveHeatFlux");
+            model.component(comp).physics("ht").feature(pair[0]).set("Text", "Tinf");
+            model.component(comp).physics("ht").feature(pair[0]).set("h", "h_conv");
+        }
 
-        model.component(comp).physics("ht").create("hf_top", "HeatFluxBoundary", 2);
-        model.component(comp).physics("ht").feature("hf_top").selection().set(top);
-        model.component(comp).physics("ht").feature("hf_top").set("HeatFluxType", "ConvectiveHeatFlux");
-        model.component(comp).physics("ht").feature("hf_top").set("Text", "Tinf");
-        model.component(comp).physics("ht").feature("hf_top").set("h", "h_conv");
-
-        model.component(comp).physics("ht").create("hf_bottom", "HeatFluxBoundary", 2);
-        model.component(comp).physics("ht").feature("hf_bottom").selection().set(bottom);
-        model.component(comp).physics("ht").feature("hf_bottom").set("HeatFluxType", "ConvectiveHeatFlux");
-        model.component(comp).physics("ht").feature("hf_bottom").set("Text", "Tinf");
-        model.component(comp).physics("ht").feature("hf_bottom").set("h", "h_conv");
-
-        // 多物理场耦合: 焦耳热 → 传热体积热源
         model.component(comp).multiphysics().create("emh1", "ElectromagneticHeating");
         model.component(comp).multiphysics("emh1").set("EMHeat_physics", "ec");
         model.component(comp).multiphysics("emh1").set("Heat_physics", "ht");
 
-        // 网格: 自由四面体, 中等密度
         model.component(comp).mesh().create("mesh1");
         model.component(comp).mesh("mesh1").autoMeshSize(2);
         model.component(comp).mesh("mesh1").run();
 
-        // 研究: 稳态 Stationary
         model.study().create("std1");
         model.study("std1").create("stat", "Stationary");
-        model.study("std1").createAutoSequences("stat");
         model.study("std1").run();
 
-        // 结果导出: CSV（V, T, 电流密度范数）
         String csvOut = args.length > 1 ? args[1] : "EcTCylinderStationary.csv";
         model.result().export().create("data1", "Data");
         model.result().export("data1").set("data", "dset1");
@@ -190,119 +153,34 @@ public class EcTCylinderStationary {
         model.result().export("data1").set("expr", new String[] {"V", "T", "ec.normJ"});
         model.result().export("data1").run();
 
-        // 保存
-        String outPath = args.length > 0 ? args[0] : "EcTCylinderStationary.mph";
-        model.save(outPath);
-
-        System.out.println("ET2_OK");
-        System.out.println("TAG_ec=" + (model.component(comp).physics("ec") != null));
-        System.out.println("TAG_ht=" + (model.component(comp).physics("ht") != null));
+        model.save(args.length > 0 ? args[0] : "EcTCylinderStationary.mph");
+        System.out.println("EC_T_CYLINDER_OK");
     }
 
-    /**
-     * 确定性识别同轴圆柱的内芯/外壳域编号（不依赖求解试错）。
-     *
-     * <p>原理: GeomInfo.getUpDown()[1] 返回每个面的所属域 (face→domain 映射)。 对每个域, 用 faceX 多点采样其全部面,
-     * 求该域能采到的最大半径。 同轴圆柱中, 内芯(圆柱 r1) 的最大半径 ≈ r1, 外壳(环形 r2) ≈ r2。 因此最大半径最小的域是内芯, 最大的域是外壳。
-     *
-     * <p>实测 (r1=0.15, r2=0.3, Difference+独立内芯圆柱): domain 1: max_r=0.429 → 外壳; domain 2: max_r=0.215
-     * → 内芯 (注意 COMSOL 域编号不按直觉: Difference 的补集(外壳)先编号, 内芯后编号)
-     *
-     * @return int[]{coreDom, shellDom}
-     */
-    private static int[] detectCoreShellDomains(GeomInfo gi) {
-        int nDom = gi.getNDomains();
-        int nFace = gi.getNFaces();
-        int[] upDom = gi.getUpDown()[1];
-        double[] domMaxR = new double[nDom + 1];
-        java.util.Arrays.fill(domMaxR, -1.0);
-        for (int f = 1; f <= nFace; f++) {
-            int d = upDom[f - 1];
-            if (d < 1 || d > nDom) continue;
-            double[] pr = gi.faceParamRange(f);
-            double maxRf = -1.0;
-            for (int iu = 0; iu <= 4; iu++) {
-                double t = iu / 4.0;
-                double pu = pr[0] + t * (pr[1] - pr[0]);
-                for (int iv = 0; iv <= 4; iv++) {
-                    double s = (pr.length >= 4) ? iv / 4.0 : 0.5;
-                    double pv = (pr.length >= 4) ? pr[2] + s * (pr[3] - pr[2]) : 0.5;
-                    double[][] pts = gi.faceX(f, new double[][] {{pu, pv}});
-                    if (pts != null && pts.length > 0) {
-                        double r = Math.sqrt(pts[0][0] * pts[0][0] + pts[0][1] * pts[0][1]);
-                        if (r > maxRf) maxRf = r;
-                    }
-                }
-            }
-            if (maxRf > domMaxR[d]) domMaxR[d] = maxRf;
-        }
-        // 域最大半径排序: 最小者=内芯(最内部), 最大者=外壳
-        int core = 1, shell = 1;
-        for (int d = 2; d <= nDom; d++) {
-            if (domMaxR[d] < domMaxR[core]) core = d;
-            if (domMaxR[d] > domMaxR[shell]) shell = d;
-        }
-        if (core == shell && nDom > 1) shell = (core == 1) ? 2 : 1;
-        System.out.println("DETECT domMaxR=" + java.util.Arrays.toString(domMaxR));
-        return new int[] {core, shell};
+    /** Selects the planar face at z by a thin box with full containment. */
+    private static SelectionFeature faceAtZ(Model model, String comp, String tag, String z) {
+        SelectionFeature sel = model.component(comp).selection().create(tag, "Box");
+        sel.set("entitydim", "2");
+        sel.set("zmin", "(" + z + ")-1e-6[m]");
+        sel.set("zmax", "(" + z + ")+1e-6[m]");
+        sel.set("xmin", "-2*r2");
+        sel.set("xmax", "2*r2");
+        sel.set("ymin", "-2*r2");
+        sel.set("ymax", "2*r2");
+        sel.set("condition", "inside");
+        return sel;
     }
 
-    /** 按 z 坐标选面（端面）。 */
-    private static int[] facesAtZ(GeomInfo gi, double zt) {
-        int n = gi.getNFaces();
-        int[] tmp = new int[n];
-        int count = 0;
-        for (int f = 1; f <= n; f++) {
-            double[] pr = gi.faceParamRange(f);
-            double[] ctr = sampleFaceCenter(gi, f, pr);
-            if (ctr == null) continue;
-            if (Math.abs(ctr[2] - zt) < 1e-3) tmp[count++] = f;
-        }
-        int[] result = new int[count];
-        System.arraycopy(tmp, 0, result, 0, count);
-        return result;
-    }
-
-    /** 按半径选面（外侧面: r=sqrt(x²+y²)）。 */
-    private static int[] facesAtRadius(GeomInfo gi, double rTarget) {
-        int n = gi.getNFaces();
-        int[] tmp = new int[n];
-        int count = 0;
-        double tol = 1e-3;
-        for (int f = 1; f <= n; f++) {
-            double[] pr = gi.faceParamRange(f);
-            double[] ctr = sampleFaceCenter(gi, f, pr);
-            if (ctr == null) continue;
-            double r = Math.sqrt(ctr[0] * ctr[0] + ctr[1] * ctr[1]);
-            if (Math.abs(r - rTarget) < tol) tmp[count++] = f;
-        }
-        int[] result = new int[count];
-        System.arraycopy(tmp, 0, result, 0, count);
-        return result;
-    }
-
-    /** 采样面中心坐标（用参数范围中点）。 */
-    private static double[] sampleFaceCenter(GeomInfo gi, int f, double[] pr) {
-        try {
-            if (pr == null || pr.length < 2) return null;
-            double p0 = (pr[0] + pr[1]) / 2;
-            double p1 = (pr.length >= 4) ? (pr[2] + pr[3]) / 2 : 0.5;
-            double[][] pts = gi.faceX(f, new double[][] {{p0, p1}});
-            if (pts != null && pts.length > 0) return pts[0];
-        } catch (Exception e) {
-            try {
-                double[][] pts = gi.faceX(f, new double[][] {{0.5, 0.5}});
-                if (pts != null && pts.length > 0) return pts[0];
-            } catch (Exception e2) {
-            }
-        }
-        return null;
-    }
-
-    /** 断言面存在且非空。 */
-    private static void requireFaces(String label, int[] faces) {
-        if (faces == null || faces.length == 0) {
-            throw new IllegalStateException("no face matched for '" + label + "'");
-        }
+    /** Selects the cylindrical wall at radius r by a thin cylindrical shell. */
+    private static SelectionFeature wallAtR(Model model, String comp, String tag, String r) {
+        SelectionFeature sel = model.component(comp).selection().create(tag, "Cylinder");
+        sel.set("entitydim", "2");
+        sel.set("pos", new String[] {"0", "0", "-L/2"});
+        sel.set("axis", new String[] {"0", "0", "1"});
+        sel.set("r", "(" + r + ")+1e-6[m]");
+        sel.set("rin", "(" + r + ")-1e-6[m]");
+        sel.set("top", "L");
+        sel.set("bottom", "0");
+        return sel;
     }
 }

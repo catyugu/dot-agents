@@ -1,55 +1,58 @@
 ---
 name: autocomsol
-description: Design, write, and validate new COMSOL Multiphysics Java models intended for comsolcompile and comsolbatch. Use when creating or modifying a COMSOL Java simulation, selecting COMSOL physics APIs (electric currents, electrostatics, heat transfer, solid mechanics, electric-thermal-structural couplings, frequency-domain electromagnetic waves), geometry entities, materials, studies, multiphysics couplings, exports, or numerical acceptance checks. Consult the bundled locally validated Java cases and evidence documents before using nontrivial COMSOL APIs.
-version: "0.1.0"
-author: "catyugu"
-license: "MIT"
+description: Design, write, and validate COMSOL Multiphysics Java models for comsolcompile and comsolbatch. Use when creating or editing a COMSOL Java simulation, choosing physics interfaces, boundary conditions, or material properties (electric currents, electrostatics, heat transfer, solid mechanics, electric-thermal and electric-thermal-structural couplings, frequency-domain electromagnetic waves), building 2D/3D geometry, defining selections, setting up meshes, studies, solver options or exports, or deciding how to validate a result numerically.
 ---
 
 # AutoCOMSOL
 
-Create a new COMSOL Java simulation from a user requirement. Treat the bundled cases as API evidence and reusable patterns, not as fixed scenarios to rerun.
+A knowledge base for driving COMSOL from its native Java API. The model should
+open in COMSOL Desktop, stay editable, and be parameterized by COMSOL itself —
+not by the Java program that built it.
 
 ## Workflow
 
-1. Translate the request into geometry, materials, physics, boundary conditions, study type, outputs, and acceptance criteria.
-2. Read `references/case-naming.md` and choose a compliant new case name. Naming is a hard gate — `<PhysicsPrefix><ModelDescription><StudyType>` only; no study-irrelevant suffixes (e.g. `Order`, `V2`, `Test`). Re-pick before writing any Java if the first attempt drifts.
-3. Select the closest complete Java reference from `references/examples/analytic/` (verified API patterns), `references/examples/physical/` (flow / geometry patterns), or `references/examples/demonstration/` (pure API-usage samples, no validation); read the whole file before reusing its nontrivial API patterns.
-4. Read the applicable reference below before implementing unfamiliar API calls.
-5. For unfamiliar API strings (anything not already validated in `references/physics-api-recipes.md` or another case), probe first per `references/api-validation-probes.md` — mine a representative `.mph` for the exact tag, then run a temporary scratch probe, then delete the probe class before committing.
-6. Create a new Java model. Preserve proven patterns, but adapt parameters, geometry, selections, materials, studies, exports, and checks to the requested problem. When demonstrating a new API, default to a single fixed configuration that exercises it cleanly — avoid building parametric sweeps or factor machinery around a not-yet-trusted call.
-7. Specify an output contract: Java `main` receives an MPH path as its first argument and a CSV path as its second argument. Save and export to those paths.
-8. Compile with `comsolcompile` and run with `comsolbatch` in the caller's project environment. Follow `references/command-usage.md`; this skill does not provide or install a runtime.
-9. Assess success from the output files, batch log, and a model-specific numerical check. Do not treat a zero batch exit code alone as validation.
-10. When a new API pattern is confirmed, retain the full Java source and add concise evidence documentation alongside the reference library.
+1. Resolve the request into geometry, materials, physics, boundary conditions,
+   study type, outputs, and acceptance criteria.
+2. Before using a capability, read its reference topic (routing below), not a
+   whole case. The bundled cases are composition examples.
+3. Prefer native COMSOL mechanisms: named selections over classified entity
+   numbers, model parameters over Java constants, COMSOL derived values over
+   CSV post-processing. Probe geometry only for what native selections cannot
+   express.
+4. For an API string that is not in the references, validate it at the lowest
+   cost that removes the uncertainty: start with the Java COMSOL itself
+   generates (Model File for Java, Record Code/Method), then a jar listing for
+   existence, an official `.mph` for the exact string, and a small probe for
+   behavior. `references/api-evidence.md` holds the order and the fallbacks.
+5. Verify numerically at the level the claim requires. A clean batch exit does
+   not validate a model, and a high-fidelity solve is not needed to validate an
+   API choice.
 
 ## Reference routing
 
-- Command syntax and batch behavior: read `references/command-usage.md`.
-- Naming, tier placement, interfaces, material properties, feature tags, and result variables: read `references/case-naming.md`.
-- Deterministic 2D/3D boundary, face, and domain selection: read `references/geometry-selection.md`.
-- API recipes by physics and coupling, plus validated pitfalls and advanced geometry/material/mesh recipes: read `references/physics-api-recipes.md`.
-- Acceptance-check strategy, including the distinction between analytic and physical-reasonableness verification: read `references/verification-guidelines.md`.
-- Validating a new or unverified API string before committing it to a case: read `references/api-validation-probes.md`.
-
-## Selection rules
-
-Never assume that a geometry entity number is stable. After geometry finalization, derive selections from geometry information:
-
-- In 2D, use `edgeX` samples to classify edges by their coordinates.
-- On 3D faces, query `faceParamRange` before sampling with `faceX`; curved faces do not necessarily accept a `0.5` parameter.
-- A boolean splits an original surface into several faces (a cylinder difference leaves 4 patches per cylindrical face). Collect **every** face matching the target location, never a single first match: a partial boundary selection still solves and reports no error, but the field is wrong.
-- For multiple domains, use `getUpDown()` and/or `getAdj()` together with sampled geometry features.
-- Keep the detection logic private and local to the Java model unless a shared utility is explicitly needed.
-
-## Validation rules
-
-Prefer an analytical solution. If none is suitable, combine independent checks such as imposed-boundary values, field ranges, symmetry, conservation, constitutive identities, and mesh convergence. Export only variables that are valid on the selected dataset dimension.
+- Model parameters, geometry primitives, work planes, extrusions, revolves,
+  arrays, booleans: `references/model-geometry.md`.
+- Named selections, geometry-origin and cumulative selections, binding them to
+  physics and materials: `references/selections.md`.
+- Entity classification from geometry information (fallback only):
+  `references/geometry-selection.md`.
+- Materials, property groups, multi-material assignment, nonlinear properties:
+  `references/materials.md`.
+- Physics interfaces, boundary and load features, variable names, defaults:
+  `references/physics.md`.
+- Coupling nodes: `references/multiphysics.md`.
+- Meshes, local sizing, element order: `references/mesh-discretization.md`.
+- Study steps, solver limits, core counts: `references/study-solver.md`.
+- Datasets, plot groups, exports: `references/results.md`.
+- Compiling, batching, and judging a batch run: `references/execution.md`.
+- Acceptance checks and analytical-comparison pitfalls: `references/verification.md`.
+- Validating an unknown API string: `references/api-evidence.md`.
 
 ## Boundaries
 
-- Do not invent COMSOL interface names, feature IDs, property names, or coupling tags. Find local evidence or run a minimal probe first.
-- Do not alter a reference case merely to satisfy a new request; create a distinct case.
-- Place a new case with an analytical-solution check in `references/examples/analytic/`; place a case without an analytical solution (flow-runnability or physical-reasonableness only) in `references/examples/physical/`; place a pure API-usage sample with no validation in `references/examples/demonstration/`.
-- Do not embed executable wrappers, installation paths, or runtime dependencies in this skill.
-- Keep full Java references intact. Their value is that they are known-good, complete API examples.
+- Do not invent interface names, feature tags, property keys, or enum values.
+- Do not keep a second copy of the simulation definition in Java: whatever
+  COMSOL can hold — parameter, selection, material, study, solver setting —
+  COMSOL holds.
+- Do not alter a bundled case to satisfy a different request; copy and adapt it.
+- The skill ships no runtime, launcher, installation path, or wrapper script.
