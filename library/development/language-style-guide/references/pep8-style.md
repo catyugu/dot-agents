@@ -1,6 +1,6 @@
 # Python（PEP 8 + 类型注解 + 工具链）— 落地细则
 
-Source: https://peps.python.org/pep-0008/ ，配套 https://peps.python.org/pep-0484/ 、https://google.github.io/styleguide/pyguide.html
+Source: <https://peps.python.org/pep-0008/> 、<https://peps.python.org/pep-0020/> 、<https://peps.python.org/pep-0257/> ，配套 <https://peps.python.org/pep-0484/> 、<https://google.github.io/styleguide/pyguide.html>
 配套：`ruff format`（或 `black`）+ `ruff check` + `mypy`/`pyright`；先以仓库 `pyproject.toml`、`.editorconfig` 为准。
 
 ## 1 适用范围与优先级
@@ -25,17 +25,17 @@ Source: https://peps.python.org/pep-0008/ ，配套 https://peps.python.org/pep-
 
 ## 3 命名
 
-| 对象                    | 规则                    | 示例                                     |
-| ----------------------- | ----------------------- | ---------------------------------------- |
-| 包 / 模块               | `lower_with_underscore` | `my_package`, `user_store.py`            |
-| 类 / 异常 / 类型别名    | `CapWords`              | `HTMLElement`, `class NotFoundError`     |
-| 函数 / 方法 / 变量      | `lower_with_underscore` | `get_data()`, `item_count`               |
-| 常量                    | `UPPER_SNAKE_CASE`      | `MAX_TIMEOUT_S`                          |
-| 受保护                  | `_single_leading`       | `_internal()`, `self._cache`             |
-| 私有（name mangling）   | `__double_leading`      | `self.__secret`                          |
-| 魔术方法                | `__dunder__`            | `__init__`, `__len__`                    |
-| 类型变量                | `CapWords` 或短大写     | `T = TypeVar("T")`, `K`, `V`             |
-| 泛型参数（PEP 695 语法）| `CapWords`              | `def first[T](xs: list[T]) -> T: ...`    |
+| 对象                     | 规则                    | 示例                                  |
+| ------------------------ | ----------------------- | ------------------------------------- |
+| 包 / 模块                | `lower_with_underscore` | `my_package`, `user_store.py`         |
+| 类 / 异常 / 类型别名     | `CapWords`              | `HTMLElement`, `class NotFoundError`  |
+| 函数 / 方法 / 变量       | `lower_with_underscore` | `get_data()`, `item_count`            |
+| 常量                     | `UPPER_SNAKE_CASE`      | `MAX_TIMEOUT_S`                       |
+| 受保护                   | `_single_leading`       | `_internal()`, `self._cache`          |
+| 私有（name mangling）    | `__double_leading`      | `self.__secret`                       |
+| 魔术方法                 | `__dunder__`            | `__init__`, `__len__`                 |
+| 类型变量                 | `CapWords` 或短大写     | `T = TypeVar("T")`, `K`, `V`          |
+| 泛型参数（PEP 695 语法） | `CapWords`              | `def first[T](xs: list[T]) -> T: ...` |
 
 - 布尔/谓词用 `is_`/`has_`/`can_`/`should_`；异常类名以 `Error` 结尾。
 - 名字带单位（`timeout_s`、`size_bytes`）；不用 `list`/`dict`/`str`/`type` 等内建名，也不用 `l`、`O`、`I` 这类易混单字母。
@@ -73,6 +73,8 @@ Source: https://peps.python.org/pep-0008/ ，配套 https://peps.python.org/pep-
 - 公开 API 用 `@dataclass(frozen=True)` 或 `NamedTuple` 表达值对象；可变状态封装在类内并显式提供方法。
 - 避免"返回 `None` 与抛出异常"混用来表达同一种失败；在文档字符串里固定一种契约。
 - `@property` 只用于无副作用、廉价的属性访问；耗时操作写成方法名（`fetch_*`/`compute_*`）。
+- 优先用标准库表达意图：`enumerate`/`zip` 替代手工索引，`pathlib.Path` 替代 `os.path` 字符串拼接，`dataclasses`/`NamedTuple` 表达值对象，f-string 表达格式化。
+- 判断空值用 `is None` / `is not None`；`if x:` 只用于"真值"语义（空容器、0、空串都会判假），不要用它区分 `None` 与合法零值。
 
 ## 7 错误处理
 
@@ -92,10 +94,11 @@ Source: https://peps.python.org/pep-0008/ ，配套 https://peps.python.org/pep-
 - 线程间共享状态用 `queue.Queue` 或显式锁（`threading.Lock`），并保持锁内不调用可能阻塞的外部代码。
 - 超时一律显式传递（`asyncio.timeout`、`socket.settimeout`、HTTP 客户端 timeout），不要依赖默认无限等待。
 - 资源清理用 `with`/`async with`；进程池、会话、客户端在应用关闭时显式释放。
+- 文本 I/O 显式写编码（`open(path, encoding="utf-8")`）；跨平台默认编码不同（Windows 上默认代码页本机为 GBK），依赖默认编码会读错或写错。
 
 ## 9 注释与文档
 
-- 块注释 `# ` 后一个空格，与代码同缩进；行内注释与语句至少隔两个空格。
+- 块注释 `#` 后一个空格，与代码同缩进；行内注释与语句至少隔两个空格。
 - 注释讲 why：约束、权衡、协议、性能、平台差异；不复述代码。
 - 文档字符串用 `"""`，首行一句话摘要（句号结尾），空行后写细节；公开 API 写明参数含义、返回、异常、副作用。
 - 文档字符串风格按仓库统一（Google 的 `Args:`/`Returns:`/`Raises:` 或 NumPy 风格），不要混用两种。
@@ -131,6 +134,20 @@ def add(item: Item, items: list[Item] | None = None) -> list[Item]:
 ```
 
 ```python
+# Bad: index loop, implicit text encoding
+for i in range(len(items)):
+    save(items[i])
+with open(path) as f:
+    text = f.read()
+
+# Good: iterate values, explicit encoding
+for item in items:
+    save(item)
+with open(path, encoding="utf-8") as f:
+    text = f.read()
+```
+
+```python
 # Bad：用睡眠与轮询做同步、隐式 Any
 def wait_ready(flag):
     while not flag.ready:
@@ -163,6 +180,7 @@ if isinstance(x, int): ...
 - [ ] 无可变默认值，参数过多时改为关键字参数或数据类
 - [ ] 无裸 `except`，异常链用 `raise ... from ...`，`assert` 不校验外部输入
 - [ ] 并发模型明确，有超时，`with`/`async with` 管理资源
+- [ ] 文本 I/O 显式指定编码；空值用 `is None` 判断，不用 `if x:` 混用
 - [ ] 文档字符串有摘要与语义说明，注释讲 why
 - [ ] `ruff format --check`、`ruff check`、`mypy`/`pyright`、`pytest` 全绿（真实运行）
 - [ ] 无新增类型检查错误，豁免按文件而非全局

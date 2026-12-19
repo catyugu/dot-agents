@@ -1,6 +1,6 @@
 # JavaScript / TypeScript（Prettier + ESLint + strict TS）— 落地细则
 
-Source: https://google.github.io/styleguide/tsguide.html 、https://google.github.io/styleguide/jsguide.html 、https://www.typescriptlang.org/tsconfig
+Source: <https://google.github.io/styleguide/tsguide.html> 、<https://google.github.io/styleguide/jsguide.html> 、<https://www.typescriptlang.org/tsconfig> 、<https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide>
 配套：`prettier`（格式唯一裁决者）+ `eslint`（含 typescript-eslint）+ `tsc --noEmit`；先以仓库 `.prettierrc`、`eslint.config.js`、`tsconfig.json` 为准。
 
 ## 1 适用范围与优先级
@@ -9,7 +9,7 @@ Source: https://google.github.io/styleguide/tsguide.html 、https://google.githu
 - TypeScript 的类型系统由 TS 规范与 `tsconfig` 决定；"类型安全"靠编译器选项，不靠约定。
 - Google JS/TS Style Guide 与 Airbnb 都是**社区/公司规范**，可作参考但不能当语言要求；二者冲突处以仓库配置为准。
 - 优先级：仓库 Prettier/ESLint/tsconfig > 本文件 > Google TS Style Guide > Airbnb。
-- 语义来源：ECMAScript 规范（https://tc39.es/ecma262/）、MDN、TypeScript Handbook。
+- 语义来源：ECMAScript 规范（<https://tc39.es/ecma262/）、MDN、TypeScript> Handbook。
 
 ## 2 缩进、行宽与排版
 
@@ -20,20 +20,21 @@ Source: https://google.github.io/styleguide/tsguide.html 、https://google.githu
 - 尾随逗号 `trailingComma: "all"`（Prettier 默认），多行对象/数组/参数保留尾逗号，便于 diff。
 - 箭头函数参数括号 `arrowParens: "always"`（默认）；对象字面量属性的引号仅在必要时加。
 - 大括号：单语句块也加括号；`else`/`catch` 与前一个 `}` 同行。
+- 默认用 `const`，确实要重新赋值才用 `let`，禁用 `var`；比较用 `===` / `!==`（`== null`/`!= null` 仅作为同时覆盖 `null`/`undefined` 的惯用写法，需全仓一致）。
 - 空行用来分段：import 之后一行、逻辑段落之间一行；不要连续两行以上空行。
 
 ## 3 命名
 
-| 对象                          | 规则                                  | 示例                                  |
-| ----------------------------- | ------------------------------------- | ------------------------------------- |
-| 变量 / 函数 / 参数 / 属性     | `lowerCamelCase`                      | `itemCount`, `loadUser()`             |
-| 类 / 接口 / 类型别名 / 枚举   | `UpperCamelCase`                      | `class HttpClient`, `type UserId`     |
-| 模块级真常量                  | `UPPER_SNAKE_CASE`（或项目统一 camel）| `MAX_RETRY`, `DEFAULT_TIMEOUT_MS`     |
-| 布尔                          | `is/has/can/should` 前缀              | `isReady`, `hasAccess`                |
-| 事件处理函数                  | `handleX`；事件回调属性 `onX`         | `handleSubmit`, `onClick`             |
-| 私有类成员                    | `#field`（原生私有）                  | `#cache`                              |
-| 文件名                        | `kebab-case.ts` 或框架约定 `PascalCase.tsx` | `user-profile.ts`, `UserCard.tsx` |
-| React 组件 / hooks            | 组件 `UpperCamelCase`，hook `useX`    | `UserCard`, `useUser()`               |
+| 对象                        | 规则                                        | 示例                              |
+| --------------------------- | ------------------------------------------- | --------------------------------- |
+| 变量 / 函数 / 参数 / 属性   | `lowerCamelCase`                            | `itemCount`, `loadUser()`         |
+| 类 / 接口 / 类型别名 / 枚举 | `UpperCamelCase`                            | `class HttpClient`, `type UserId` |
+| 模块级真常量                | `UPPER_SNAKE_CASE`（或项目统一 camel）      | `MAX_RETRY`, `DEFAULT_TIMEOUT_MS` |
+| 布尔                        | `is/has/can/should` 前缀                    | `isReady`, `hasAccess`            |
+| 事件处理函数                | `handleX`；事件回调属性 `onX`               | `handleSubmit`, `onClick`         |
+| 私有类成员                  | `#field`（原生私有）                        | `#cache`                          |
+| 文件名                      | `kebab-case.ts` 或框架约定 `PascalCase.tsx` | `user-profile.ts`, `UserCard.tsx` |
+| React 组件 / hooks          | 组件 `UpperCamelCase`，hook `useX`          | `UserCard`, `useUser()`           |
 
 - 不要 `I` 前缀（`IUser`）、不要 `T` 前缀类型别名；接口与类型别名都不加前缀。
 - 名字带单位与语义（`timeoutMs`、`sizeBytes`）；不用 `data`、`obj`、`temp`、`res` 这类无信息名，除极短作用域的回调参数。
@@ -93,6 +94,8 @@ Source: https://google.github.io/styleguide/tsguide.html 、https://google.githu
 - 支持显式资源管理（`using`）的工具链下，优先 `using` 替代手写 `try/finally`。
 - 浏览器与 Node 差异（`document`、`process`、`Buffer`）只在边界层出现；共享代码不写环境判断散落各处。
 - 避免模块级可变单例状态（测试会互相污染）；需要时通过依赖注入传入。
+- 不可信输入（URL、用户内容、第三方响应）不要直接进 `innerHTML`、`eval`、`new Function`；输出用 `textContent` 或经过明确的 sanitize 处理。
+- Node 端请求路径避免同步 I/O（`fs.readFileSync`）；用 `node:fs/promises` 或流，避免阻塞事件循环。
 
 ## 9 注释与文档
 
@@ -135,8 +138,14 @@ async function loadUser(id: UserId, signal: AbortSignal): Promise<User> {
 
 ```ts
 // Bad：enum、无约束泛型、断言掩盖问题
-enum Status { Idle, Loading, Done }
-function pick<T>(items: T[], key: string): T { return items[0] as T; }
+enum Status {
+  Idle,
+  Loading,
+  Done,
+}
+function pick<T>(items: T[], key: string): T {
+  return items[0] as T;
+}
 
 // Good：as const 联合、窄约束、显式可能缺失
 const STATUS = { idle: "idle", loading: "loading", done: "done" } as const;
@@ -148,16 +157,31 @@ function first<T extends { id: string }>(items: readonly T[]): T | undefined {
 
 ```ts
 // Bad：forEach + async，返回的 promise 被丢弃
-items.forEach(async (item) => { await save(item); });
+items.forEach(async (item) => {
+  await save(item);
+});
 
 // Good：明确顺序或明确并行，失败会传播
 for (const item of items) await save(item);
 await Promise.all(items.map((item) => save(item)));
 ```
 
+```ts
+// Bad：var、宽松比较、innerHTML 写入不可信内容
+var title = user.title || "untitled";
+if (title == undefined) return;
+container.innerHTML = title;
+
+// Good：const、nullish 合并、文本节点转义
+const title = user.title ?? "untitled";
+container.textContent = title;
+```
+
 ## 12 评审清单
 
 - [ ] Prettier 决定格式，分号/引号/尾逗号全仓一致
+- [ ] 默认 `const`、无 `var`，比较用 `===`/`!==`，默认值用 `??`
+- [ ] 不可信输入不直接进 `innerHTML`/`eval`；Node 请求路径没有同步 I/O
 - [ ] 命名符合 §3，无 `I`/`T` 前缀，布尔用 `is/has/can/should`
 - [ ] import 分组、类型导入用 `import type`，无深层相对路径穿透与循环依赖
 - [ ] `strict` 全开，无 `any`，外部输入在边界运行时校验后收窄

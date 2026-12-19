@@ -1,15 +1,15 @@
 # C（ISO C + 工程实践）— 落地细则
 
-Source: https://www.iso.org/standard/74528.html（C17）与 https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf（C23 草案 N3220）
+Source: <https://www.iso.org/standard/74528.html（C17）与> <https://www.open-std.org/jtc1/sc22/wg14/www/docs/n3220.pdf（C23> 草案 N3220）
 配套：clang-format + clang-tidy（或 cppcheck）+ sanitizer；先以仓库 `.clang-format`、`.clang-tidy`、编译告警集为准。
 
 ## 1 适用范围与优先级
 
 - ISO C 只规定语言语义、库行为和实现下限，**不规定缩进、命名、行宽**；因此本文件是工程约定，不是标准。
 - 三类常见外部参考，目标不同，不能互相搬运：
-  - GNU Coding Standards：GNU 项目自身风格（长名字、两空格、`{` 换行长）。
-  - Linux kernel `CodingStyle`：内核风格（Tab = 8 列、`goto` 统一清理、禁止 typedef 指针）。
-  - SEI CERT C：安全编码规则，讲的是"别写出漏洞"，与排版无关。
+  - GNU Coding Standards <https://www.gnu.org/prep/standards/>：GNU 项目自身风格（长名字、两空格、`{` 换行长）。
+  - Linux kernel `CodingStyle` <https://docs.kernel.org/process/coding-style.html>：内核风格（Tab = 8 列、`goto` 统一清理、禁止 typedef 指针）。
+  - SEI CERT C <https://wiki.sei.cmu.edu/confluence/display/c/SEI+CERT+C+Coding+Standard>：安全编码规则，讲的是"别写出漏洞"，与排版无关。
 - 优先级：仓库 `.clang-format`/`.clang-tidy`/CI 告警集 > 本文件 > 上述外部参考。
 - 先在代码里明确目标标准：`__STDC_VERSION__` 的 C11 = `201112L`、C17 = `201710L`、C23 = `202311L`。用 C23 语法前先确认工具链真的支持（GCC 完整，Clang 部分支持）。
 - C 与 C++ 不混用：`restrict`、隐式 `void*` 转换、`enum` 底层类型、结构体标签规则、`static_assert` 宏形态都不同。C 头文件若被 C++ 使用，加 `extern "C"` 保护，但内部仍按 C 规则写。
@@ -28,14 +28,14 @@ Source: https://www.iso.org/standard/74528.html（C17）与 https://www.open-std
 
 ## 3 命名
 
-| 对象                      | 规则                                      | 示例                          |
-| ------------------------- | ----------------------------------------- | ----------------------------- |
-| 文件                      | `snake_case.c/.h`                         | `ring_buffer.c`               |
-| 函数 / 变量 / 结构体字段  | `snake_case`                              | `ring_push`, `write_index`    |
-| 类型（struct/union/enum） | `snake_case_t` 或 `PascalCase`，仓库统一  | `struct ring_buffer`          |
-| 宏 / 枚举常量             | `UPPER_SNAKE_CASE`                        | `RING_CAPACITY`, `ERR_TIMEOUT`|
-| 内部（文件私有）符号      | `static` + 模块前缀                       | `static size_t rb_next(...)`  |
-| 模块级公开符号            | 模块前缀 + `snake_case`                   | `rb_init`, `net_send`         |
+| 对象                      | 规则                                     | 示例                           |
+| ------------------------- | ---------------------------------------- | ------------------------------ |
+| 文件                      | `snake_case.c/.h`                        | `ring_buffer.c`                |
+| 函数 / 变量 / 结构体字段  | `snake_case`                             | `ring_push`, `write_index`     |
+| 类型（struct/union/enum） | `snake_case_t` 或 `PascalCase`，仓库统一 | `struct ring_buffer`           |
+| 宏 / 枚举常量             | `UPPER_SNAKE_CASE`                       | `RING_CAPACITY`, `ERR_TIMEOUT` |
+| 内部（文件私有）符号      | `static` + 模块前缀                      | `static size_t rb_next(...)`   |
+| 模块级公开符号            | 模块前缀 + `snake_case`                  | `rb_init`, `net_send`          |
 
 - 名字带单位与量纲：`timeout_ms`、`buf_len`、`freq_hz`；带所有权或方向：`out_`、`src`、`dst`、`owned_`。
 - 单字母只用于循环索引 `i`/`j`、坐标 `x`/`y`，且作用域要短。

@@ -1,7 +1,7 @@
 ---
 name: language-style-guide
-description: Apply the official style and engineering conventions of a language when writing or reviewing code — per-language numbered references covering formatting, naming, file/module layout, types, API design, error handling, concurrency, docs, tooling, examples, and a review checklist, for C, C++, Python, Rust, Go, JavaScript/TypeScript, C#, Kotlin, PHP, Ruby, Bash, and Markdown.
-version: "1.2.0"
+description: Apply the official style and engineering conventions of a language when writing or reviewing code — per-language numbered references covering formatting, naming, file/module layout, types, API design, error handling, concurrency, docs, tooling, examples, and a review checklist, for C, C++, CMake, Python, Rust, Go, JavaScript/TypeScript, C#, Kotlin, PHP, Ruby, Bash, and Markdown.
+version: "1.3.0"
 author: "catyugu"
 license: "MIT"
 ---
@@ -22,20 +22,21 @@ license: "MIT"
 
 ## 语言参考
 
-| 语言                      | 文件                                  |
-| ------------------------- | ------------------------------------- |
-| C++                       | `references/google-cpp-style.md`      |
-| C                         | `references/c-style.md`               |
-| Python                    | `references/pep8-style.md`            |
-| Rust                      | `references/rust-style.md`            |
-| Go                        | `references/go-style.md`              |
-| JavaScript / TypeScript   | `references/javascript-style.md`      |
-| C#                        | `references/csharp-style.md`          |
-| Kotlin                    | `references/kotlin-style.md`          |
-| PHP                       | `references/php-style.md`             |
-| Ruby                      | `references/ruby-style.md`            |
-| Bash                      | `references/bash-style.md`            |
-| Markdown（文档写作）      | `references/markdown-style.md`        |
+| 语言                    | 文件                             |
+| ----------------------- | -------------------------------- |
+| C++                     | `references/cpp-style.md`        |
+| C                       | `references/c-style.md`          |
+| CMake                   | `references/cmake-style.md`      |
+| Python                  | `references/pep8-style.md`       |
+| Rust                    | `references/rust-style.md`       |
+| Go                      | `references/go-style.md`         |
+| JavaScript / TypeScript | `references/javascript-style.md` |
+| C#                      | `references/csharp-style.md`     |
+| Kotlin                  | `references/kotlin-style.md`     |
+| PHP                     | `references/php-style.md`        |
+| Ruby                    | `references/ruby-style.md`       |
+| Bash                    | `references/bash-style.md`       |
+| Markdown（文档写作）    | `references/markdown-style.md`   |
 
 每个参考文件结构相同：适用范围与优先级 → 缩进/行宽/排版 → 命名表 → 文件与模块组织 → 类型与值 → 函数与 API 设计 → 错误处理 → 并发与资源 → 注释与文档 → 工具链与验证 → Good/Bad 反例 → 评审清单。末尾一句给出冲突时的裁决顺序。
 
